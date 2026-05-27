@@ -247,7 +247,9 @@ var SchoolsPage = {
           '<span style="font-size:12px;color:var(--text-light);margin-left:8px;">找到 ' + list.length + ' 所</span>' +
         '</div>' +
         '<div class="item-list">' +
-          list.map(function (s) {
+          (list.length === 0 && searchQ
+            ? '<div class="empty-state"><div class="empty-icon">\u{1F50D}</div><p>数据库中没有「' + Utils.escapeHtml(searchQ) + '」</p><button class="btn btn-primary btn-sm" onclick="SchoolsPage._quickAddCustom(\'' + Utils.escapeHtml(searchQ.replace(/'/g, "\\'")) + '\')">\u{2795} 手动添加</button></div>'
+            : list.map(function (s) {
             var added = existingNames[s.name];
             return '' +
               '<div class="item-row" style="cursor:default;">' +
@@ -260,10 +262,10 @@ var SchoolsPage = {
                 '<div class="item-right">' +
                   (added
                     ? '<span class="badge badge-green">\u2714\uFE0F 已添加</span>'
-                    : '<button class="btn btn-primary btn-sm" onclick="SchoolsPage._quickAdd(\'' + s.name + '\')">+ 添加</button>') +
+                    : '<button class="btn btn-primary btn-sm" onclick="SchoolsPage._quickAdd(\'' + s.name.replace(/'/g, "\\'") + '\')">+ 添加</button>') +
                 '</div>' +
               '</div>';
-          }).join('') +
+          }).join('')) +
         '</div>');
       Header.setActions('');
     }
@@ -273,6 +275,15 @@ var SchoolsPage = {
     this._quickFilterMajor = function (m) { filterMajor = m; render(); };
 
     render();
+  },
+
+  _quickAddCustom: function (name) {
+    Modal.hide();
+    this.showForm();
+    setTimeout(function () {
+      var el = document.getElementById('f-name');
+      if (el) { el.value = name; }
+    }, 50);
   },
 
   _quickAdd: function (name) {
