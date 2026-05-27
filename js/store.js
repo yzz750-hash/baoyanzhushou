@@ -86,7 +86,7 @@ const Store = {
   },
 
   importSchools(schools) {
-    schools.forEach(function (s) { s.id = Utils.uid(); s.createdAt = Utils.today(); s.updatedAt = Utils.today(); });
+    schools.forEach(function (s) { s.id = Utils.uid(); s.createdAt = Utils.today(); s.updatedAt = Utils.today(); if (!s.affil) s.affil = ''; });
     this._data.schools = this._data.schools.concat(schools);
     this._persist();
     return schools.length;
@@ -98,7 +98,7 @@ const Store = {
   },
 
   downloadTemplate() {
-    var example = { name: '示例大学', type: '211', location: '北京', major: '西班牙语', degree: '硕士', summerCamp: '6月-7月', preAdmit: '9月', deadlineNote: '', requirements: '专业排名前10%', status: 'researching', priority: 'high', notes: '' };
+    var example = { name: '示例大学', type: '211', affil: '教育部直属', location: '北京', major: '西班牙语', degree: '硕士', summerCamp: '6月-7月', preAdmit: '9月', deadlineNote: '', requirements: '专业排名前10%', status: 'researching', priority: 'high', notes: '' };
     var blob = new Blob([JSON.stringify([example], null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a'); a.href = url; a.download = 'baoyan-schools-template.json'; a.click();

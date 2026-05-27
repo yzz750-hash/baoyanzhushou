@@ -8,7 +8,7 @@ const Card = {
         '<div class="item-icon" style="background:var(--primary-light);color:var(--primary);">\u{1F3EB}</div>' +
         '<div class="item-body">' +
           '<div class="item-title">' + Utils.escapeHtml(school.name) + '</div>' +
-          '<div class="item-meta">' + school.type + ' · ' + school.location + ' · ' + school.major + '</div>' +
+          '<div class="item-meta">' + school.type + (school.affil ? ' · ' + school.affil : '') + ' · ' + school.location + ' · ' + school.major + '</div>' +
           '<div class="item-meta" style="color:var(--primary);margin-top:2px;">\u{1F4C5} ' + (school.summerCamp ? '\u{7761}\u{4EE4}\u{8425}\u{FF1A}' + school.summerCamp : '') + (school.preAdmit ? ' · \u{9884}\u{63A8}\u{514D}\u{FF1A}' + school.preAdmit : '') + '</div>' +
         '</div>' +
         '<div class="item-right">' +

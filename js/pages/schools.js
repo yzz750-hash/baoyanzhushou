@@ -1,11 +1,13 @@
 var SchoolsPage = {
   _filter: 'all',
+  _affilFilter: 'all',
   _search: '',
   _view: 'list',
 
   render: function () {
     this._view = 'list';
     this._filter = 'all';
+    this._affilFilter = 'all';
     this._search = '';
     this._renderList();
     this._renderActions();
@@ -41,9 +43,15 @@ var SchoolsPage = {
   _getFiltered: function () {
     var list = Store.getSchools();
     if (this._filter !== 'all') list = list.filter(function (s) { return s.type === SchoolsPage._filter; });
+    if (this._affilFilter !== 'all') {
+      list = list.filter(function (s) {
+        if (SchoolsPage._affilFilter === '部属') return s.affil && s.affil.indexOf('直属') !== -1;
+        return s.affil === SchoolsPage._affilFilter;
+      });
+    }
     if (this._search) {
       var q = this._search.toLowerCase();
-      list = list.filter(function (s) { return s.name.toLowerCase().indexOf(q) !== -1 || s.location.toLowerCase().indexOf(q) !== -1 || s.major.toLowerCase().indexOf(q) !== -1; });
+      list = list.filter(function (s) { return s.name.toLowerCase().indexOf(q) !== -1 || s.location.toLowerCase().indexOf(q) !== -1 || (s.affil && s.affil.toLowerCase().indexOf(q) !== -1) || s.major.toLowerCase().indexOf(q) !== -1; });
     }
     return list;
   },
@@ -55,6 +63,7 @@ var SchoolsPage = {
     var known = all.filter(function (s) { return s.status === 'known' || s.status === 'applied'; }).length;
     var urgent = all.filter(function (s) { return s.status === 'deadline-approaching'; }).length;
     var types = ['all', '985', '211', '双一流', '外语类', '其他'];
+    var affils = ['all', '教育部直属', '部属', '省属'];
     var content = document.getElementById('content');
     var listHtml = list.length > 0
       ? list.map(function (s) { return Card.schoolCard(s); }).join('')
@@ -68,6 +77,8 @@ var SchoolsPage = {
         '<div class="filters">' +
           '<div class="search-wrap"><span class="search-icon">\u{1F50D}</span><input class="form-input" placeholder="搜索院校、城市、专业..." oninput="SchoolsPage._onSearch(this.value)"></div>' +
           types.map(function (t) { return '<div class="filter-btn' + (SchoolsPage._filter === t ? ' active' : '') + '" onclick="SchoolsPage._setFilter(\'' + t + '\')">' + (t === 'all' ? '全部' : t) + '</div>'; }).join('') +
+          '<div style="width:100%;height:6px;"></div>' +
+          affils.map(function (t) { return '<div class="filter-btn filter-btn-sm' + (SchoolsPage._affilFilter === t ? ' active' : '') + '" onclick="SchoolsPage._setAffilFilter(\'' + t + '\')">' + (t === 'all' ? '全部' : t) + '</div>'; }).join('') +
         '</div>' +
         '<div class="item-list">' + listHtml + '</div>' +
       '');
@@ -76,6 +87,7 @@ var SchoolsPage = {
   _onSearch: Utils.debounce(function (val) { SchoolsPage._search = val; SchoolsPage._renderList(); }, 150),
 
   _setFilter: function (filter) { this._filter = filter; this._renderList(); },
+  _setAffilFilter: function (filter) { this._affilFilter = filter; this._renderList(); },
 
   showDetail: function (id) {
     var school = Store.getSchool(id);
@@ -85,6 +97,7 @@ var SchoolsPage = {
     var statusBadge = '<span class="badge badge-orange">' + (statusLabels[school.status] || '未知') + '</span>';
     var fields = [
       ['类型', '<span class="badge badge-orange">' + school.type + '</span>'],
+      ['隶属', school.affil || '\u2014'],
       ['城市', school.location],
       ['专业', school.major],
       ['学位', school.degree],
@@ -122,6 +135,7 @@ var SchoolsPage = {
       '<div class="form-row">' +
         '<div class="form-group"><label>院校名称 *</label><input class="form-input" id="f-name" value="' + Utils.escapeHtml(defaults.name || '') + '" required></div>' +
         '<div class="form-group"><label>类型</label><select class="form-select" id="f-type">' + types.map(function (t) { return '<option' + (defaults.type === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' +
+        '<div class="form-group"><label>隶属</label><input class="form-input" id="f-affil" value="' + Utils.escapeHtml(defaults.affil || '') + '" placeholder="省属 / 教育部直属"></div>' +
         '<div class="form-group"><label>城市</label><input class="form-input" id="f-location" value="' + Utils.escapeHtml(defaults.location || '') + '"></div>' +
       '</div>' +
       '<div class="form-row">' +
@@ -141,6 +155,7 @@ var SchoolsPage = {
       var data = {
         name: document.getElementById('f-name').value.trim(),
         type: document.getElementById('f-type').value,
+        affil: document.getElementById('f-affil').value.trim(),
         location: document.getElementById('f-location').value.trim(),
         major: document.getElementById('f-major').value.trim(),
         degree: document.getElementById('f-degree').value,
@@ -164,7 +179,7 @@ var SchoolsPage = {
     var s = Store.getSchool(id);
     if (!s) return;
     var clone = {};
-    var fields = ['name','type','location','major','degree','summerCamp','preAdmit','deadlineNote','requirements','status','priority','notes'];
+    var fields = ['name','type','affil','location','major','degree','summerCamp','preAdmit','deadlineNote','requirements','status','priority','notes'];
     fields.forEach(function (k) { clone[k] = s[k]; });
     clone.name = s.name + ' (复制)';
     Store.addSchool(clone);
@@ -295,7 +310,7 @@ var SchoolsPage = {
     var existing = Store.getSchools().some(function (s) { return s.name === name; });
     if (existing) { alert('该院校已在你的列表中'); return; }
     Store.addSchool({
-      name: src.name, type: src.type, location: src.location, major: src.majors[0],
+      name: src.name, type: src.type, affil: src.affil || '', location: src.location, major: src.majors[0],
       degree: src.degree || '硕士', summerCamp: src.summerCamp || '', preAdmit: src.preAdmit || '',
       deadlineNote: '', requirements: '', status: 'researching', priority: 'medium', notes: '', links: []
     });
@@ -360,7 +375,7 @@ var SchoolsPage = {
         }
         if (src) {
           Store.addSchool({
-            name: src.name, type: src.type, location: src.location, major: src.majors[0],
+            name: src.name, type: src.type, affil: src.affil || '', location: src.location, major: src.majors[0],
             degree: src.degree || '硕士', summerCamp: src.summerCamp || '', preAdmit: src.preAdmit || '',
             deadlineNote: '', requirements: '', status: 'researching', priority: 'medium', notes: '', links: []
           });
