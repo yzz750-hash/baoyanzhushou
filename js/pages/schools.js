@@ -1,0 +1,203 @@
+var SchoolsPage = {
+  _filter: 'all',
+  _search: '',
+
+  render: function () {
+    this._filter = 'all';
+    this._search = '';
+    this._renderList();
+    Header.setActions('' +
+      '<button class="btn btn-primary btn-sm" onclick="SchoolsPage.showForm()">+ 添加</button>' +
+      '<button class="btn btn-outline btn-sm" onclick="SchoolsPage.showBatchImport()">\u{1F4C1} 批量导入</button>');
+  },
+
+  _getFiltered: function () {
+    var list = Store.getSchools();
+    if (this._filter !== 'all') list = list.filter(function (s) { return s.type === SchoolsPage._filter; });
+    if (this._search) {
+      var q = this._search.toLowerCase();
+      list = list.filter(function (s) { return s.name.toLowerCase().indexOf(q) !== -1 || s.location.toLowerCase().indexOf(q) !== -1 || s.major.toLowerCase().indexOf(q) !== -1; });
+    }
+    return list;
+  },
+
+  _renderList: function () {
+    var list = this._getFiltered();
+    var all = Store.getSchools();
+    var total = all.length;
+    var known = all.filter(function (s) { return s.status === 'known' || s.status === 'applied'; }).length;
+    var urgent = all.filter(function (s) { return s.status === 'deadline-approaching'; }).length;
+    var types = ['all', '985', '211', '双一流', '外语类', '其他'];
+    var content = document.getElementById('content');
+    var listHtml = list.length > 0
+      ? list.map(function (s) { return Card.schoolCard(s); }).join('')
+      : '<div class="empty-state"><div class="empty-icon">\u{1F3EB}</div><p>还没有添加院校，点击右上角「+ 添加院校」开始吧</p></div>';
+    content.innerHTML = '' +
+      '<div class="page-enter">' +
+        '<div class="stats-bar">' +
+          '<div class="stat-card"><div style="color:var(--primary);" class="stat-num">' + total + '</div><div class="stat-label">已关注</div></div>' +
+          '<div class="stat-card"><div style="color:var(--success);" class="stat-num">' + known + '</div><div class="stat-label">已了解</div></div>' +
+          '<div class="stat-card"><div style="color:var(--danger);" class="stat-num">' + urgent + '</div><div class="stat-label">即将截止</div></div>' +
+        '</div>' +
+        '<div class="filters">' +
+          '<div class="search-wrap"><span class="search-icon">\u{1F50D}</span><input class="form-input" placeholder="搜索院校、城市、专业..." oninput="SchoolsPage._onSearch(this.value)"></div>' +
+          types.map(function (t) { return '<div class="filter-btn' + (SchoolsPage._filter === t ? ' active' : '') + '" onclick="SchoolsPage._setFilter(\'' + t + '\')">' + (t === 'all' ? '全部' : t) + '</div>'; }).join('') +
+        '</div>' +
+        '<div class="item-list">' + listHtml + '</div>' +
+      '</div>';
+  },
+
+  _onSearch: Utils.debounce(function (val) { SchoolsPage._search = val; SchoolsPage._renderList(); }, 150),
+
+  _setFilter: function (filter) { this._filter = filter; this._renderList(); },
+
+  showDetail: function (id) {
+    var school = Store.getSchool(id);
+    if (!school) return;
+    var statusOpts = ['researching', 'known', 'deadline-approaching', 'applied'];
+    var statusLabels = { researching: '待了解', known: '已了解', 'deadline-approaching': '即将截止', applied: '已申请' };
+    var statusBadge = '<span class="badge badge-orange">' + (statusLabels[school.status] || '未知') + '</span>';
+    var fields = [
+      ['类型', '<span class="badge badge-orange">' + school.type + '</span>'],
+      ['城市', school.location],
+      ['专业', school.major],
+      ['学位', school.degree],
+      ['夏令营', school.summerCamp || '—'],
+      ['预推免', school.preAdmit || '—'],
+      ['要求', school.requirements || '—'],
+      ['状态', statusBadge]
+    ];
+    var detailHtml = '<div style="display:grid;grid-template-columns:80px 1fr;gap:8px;font-size:13px;">' +
+      fields.map(function (f) { return '<span style="color:var(--text-secondary);">' + f[0] + '</span><span>' + f[1] + '</span>'; }).join('') +
+      '</div>';
+    if (school.notes) {
+      detailHtml += '<div style="margin-top:12px;padding:10px;background:var(--primary-light);border-radius:8px;font-size:13px;">\u{1F4DD} ' + Utils.escapeHtml(school.notes) + '</div>';
+    }
+    if (school.links && school.links.length > 0) {
+      detailHtml += '<div style="margin-top:12px;font-size:13px;">\u{1F517} ' + school.links.map(function (l) { return '<a href="' + l + '" target="_blank" style="color:var(--primary);">' + l + '</a>'; }).join('<br>') + '</div>';
+    }
+    detailHtml += '<div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;">' +
+      '<button class="btn btn-outline btn-sm" onclick="SchoolsPage.showEditForm(\'' + id + '\')">\u{270F}\u{FE0F} 编辑</button>' +
+      '<button class="btn btn-outline btn-sm" onclick="SchoolsPage.cloneSchool(\'' + id + '\')">\u{1F4A1} 克隆</button>' +
+      '<button class="btn btn-sm btn-danger" onclick="SchoolsPage._delete(\'' + id + '\')">\u{1F5D1}\u{FE0F} 删除</button>' +
+    '</div>';
+    Modal.show(school.name, detailHtml, null);
+  },
+
+  showForm: function () { this._showForm(null, '添加院校', {}); },
+
+  showEditForm: function (id) { var s = Store.getSchool(id); if (s) this._showForm(id, '编辑院校', s); },
+
+  _showForm: function (id, title, defaults) {
+    var types = ['985', '211', '双一流', '外语类', '其他'];
+    var statuses = [{ v: 'researching', l: '待了解' }, { v: 'known', l: '已了解' }, { v: 'deadline-approaching', l: '即将截止' }, { v: 'applied', l: '已申请' }];
+    var priorities = [{ v: 'high', l: '高' }, { v: 'medium', l: '中' }, { v: 'low', l: '低' }];
+    Modal.showForm(title, '' +
+      '<div class="form-row">' +
+        '<div class="form-group"><label>院校名称 *</label><input class="form-input" id="f-name" value="' + Utils.escapeHtml(defaults.name || '') + '" required></div>' +
+        '<div class="form-group"><label>类型</label><select class="form-select" id="f-type">' + types.map(function (t) { return '<option' + (defaults.type === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' +
+        '<div class="form-group"><label>城市</label><input class="form-input" id="f-location" value="' + Utils.escapeHtml(defaults.location || '') + '"></div>' +
+      '</div>' +
+      '<div class="form-row">' +
+        '<div class="form-group"><label>专业</label><input class="form-input" id="f-major" value="' + Utils.escapeHtml(defaults.major || '') + '"></div>' +
+        '<div class="form-group"><label>学位</label><select class="form-select" id="f-degree"><option' + (defaults.degree === '硕士' ? ' selected' : '') + '>硕士</option><option' + (defaults.degree === '直博' ? ' selected' : '') + '>直博</option></select></div>' +
+        '<div class="form-group"><label>优先级</label><select class="form-select" id="f-priority">' + priorities.map(function (p) { return '<option value="' + p.v + '"' + (defaults.priority === p.v ? ' selected' : '') + '>' + p.l + '</option>'; }).join('') + '</select></div>' +
+      '</div>' +
+      '<div class="form-row">' +
+        '<div class="form-group"><label>夏令营时间</label><input class="form-input" id="f-camp" value="' + Utils.escapeHtml(defaults.summerCamp || '') + '"></div>' +
+        '<div class="form-group"><label>预推免时间</label><input class="form-input" id="f-preadmit" value="' + Utils.escapeHtml(defaults.preAdmit || '') + '"></div>' +
+      '</div>' +
+      '<div class="form-group"><label>时间备注</label><input class="form-input" id="f-deadline" value="' + Utils.escapeHtml(defaults.deadlineNote || '') + '"></div>' +
+      '<div class="form-group"><label>招生要求</label><textarea class="form-textarea" id="f-reqs">' + Utils.escapeHtml(defaults.requirements || '') + '</textarea></div>' +
+      '<div class="form-group"><label>状态</label><select class="form-select" id="f-status">' + statuses.map(function (s) { return '<option value="' + s.v + '"' + (defaults.status === s.v ? ' selected' : '') + '>' + s.l + '</option>'; }).join('') + '</select></div>' +
+      '<div class="form-group"><label>备注</label><textarea class="form-textarea" id="f-notes">' + Utils.escapeHtml(defaults.notes || '') + '</textarea></div>'
+    , function () {
+      var data = {
+        name: document.getElementById('f-name').value.trim(),
+        type: document.getElementById('f-type').value,
+        location: document.getElementById('f-location').value.trim(),
+        major: document.getElementById('f-major').value.trim(),
+        degree: document.getElementById('f-degree').value,
+        priority: document.getElementById('f-priority').value,
+        summerCamp: document.getElementById('f-camp').value.trim(),
+        preAdmit: document.getElementById('f-preadmit').value.trim(),
+        deadlineNote: document.getElementById('f-deadline').value.trim(),
+        requirements: document.getElementById('f-reqs').value.trim(),
+        status: document.getElementById('f-status').value,
+        notes: document.getElementById('f-notes').value.trim(),
+      };
+      if (!data.name) { alert('请输入院校名称'); return false; }
+      if (id) Store.updateSchool(id, data);
+      else Store.addSchool(data);
+      SchoolsPage._renderList();
+      return true;
+    });
+  },
+
+  cloneSchool: function (id) {
+    var s = Store.getSchool(id);
+    if (!s) return;
+    var clone = {};
+    var fields = ['name','type','location','major','degree','summerCamp','preAdmit','deadlineNote','requirements','status','priority','notes'];
+    fields.forEach(function (k) { clone[k] = s[k]; });
+    clone.name = s.name + ' (复制)';
+    Store.addSchool(clone);
+    Modal.hide();
+    this._renderList();
+  },
+
+  showBatchImport: function () {
+    var content = document.getElementById('content');
+    content.innerHTML = '' +
+      '<div class="page-enter">' +
+        '<div class="card">' +
+          '<h3 style="font-size:15px;margin-bottom:12px;">\u{1F4C1} 批量导入院校</h3>' +
+          '<p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">' +
+            '方式一：下载模板，在 Excel 或文本编辑器中填好后拖入下方区域即可批量导入。<br>' +
+            '模板字段：name, type, location, major, degree, summerCamp, preAdmit, requirements, status, priority, notes' +
+          '</p>' +
+          '<button class="btn btn-outline btn-sm" onclick="Store.downloadTemplate()" style="margin-bottom:16px;">\u{1F4E5} 下载模板</button>' +
+          '<div style="border:2px dashed var(--border);border-radius:10px;padding:40px;text-align:center;background:var(--bg);cursor:pointer;"' +
+            ' ondragover="event.preventDefault();this.style.borderColor=\'var(--primary)\';this.style.background=\'var(--primary-light)\'"' +
+            ' ondragleave="this.style.borderColor=\'var(--border)\';this.style.background=\'var(--bg)\'"' +
+            ' ondrop="event.preventDefault();SchoolsPage._handleBatchFile(event.dataTransfer.files[0]);this.style.borderColor=\'var(--border)\';this.style.background=\'var(--bg)\'">' +
+            '<div style="font-size:40px;margin-bottom:8px;">\u{1F4C2}</div>' +
+            '<p style="font-size:13px;color:var(--text-secondary);">将 JSON 文件拖拽到此处</p>' +
+            '<p style="font-size:12px;color:var(--text-light);margin-top:4px;">或 <a href="#" onclick="document.getElementById(\'batch-file-input\').click();return false;" style="color:var(--primary);">点击选择文件</a></p>' +
+            '<input type="file" accept=".json" id="batch-file-input" style="display:none;" onchange="SchoolsPage._handleBatchFile(this.files[0])">' +
+          '</div>' +
+          '<div id="batch-status" style="margin-top:12px;font-size:13px;"></div>' +
+          '<div style="margin-top:16px;display:flex;gap:8px;">' +
+            '<button class="btn btn-outline" onclick="SchoolsPage.render()">\u{2190} 返回列表</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  },
+
+  _handleBatchFile: function (file) {
+    if (!file) return;
+    var status = document.getElementById('batch-status');
+    status.innerHTML = '<span style="color:var(--text-secondary);">⏳ 正在导入...</span>';
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        var data = JSON.parse(e.target.result);
+        if (!Array.isArray(data)) { status.innerHTML = '<span style="color:var(--danger);">❌ 文件格式错误：需要一个 JSON 数组</span>'; return; }
+        var count = Store.importSchools(data);
+        status.innerHTML = '<span style="color:var(--success);">✅ 成功导入 ' + count + ' 所院校！</span>' +
+          '<div style="margin-top:8px;"><button class="btn btn-primary btn-sm" onclick="SchoolsPage.render()">\u{2190} 返回查看列表</button></div>';
+      } catch (err) {
+        status.innerHTML = '<span style="color:var(--danger);">❌ 导入失败：' + err.message + '</span>';
+      }
+    };
+    reader.readAsText(file);
+  },
+
+  _delete: function (id) {
+    Modal.confirm('确认删除', '确定要删除这条院校记录吗？', function () {
+      Store.deleteSchool(id);
+      Modal.hide();
+      SchoolsPage._renderList();
+    });
+  }
+};
