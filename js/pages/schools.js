@@ -7,8 +7,9 @@ var SchoolsPage = {
     this._search = '';
     this._renderList();
     Header.setActions('' +
-      '<button class="btn btn-primary btn-sm" onclick="SchoolsPage.showForm()">+ 添加</button>' +
-      '<button class="btn btn-outline btn-sm" onclick="SchoolsPage.showBatchImport()">\u{1F4C1} 批量导入</button>');
+      '<button class="btn btn-primary btn-sm" onclick="SchoolsPage.showQuickAdd()">\u{1F50D} 快捷添加</button>' +
+      '<button class="btn btn-outline btn-sm" onclick="SchoolsPage.showForm()">\u{270F}\u{FE0F} 手动</button>' +
+      '<button class="btn btn-outline btn-sm" onclick="SchoolsPage.showBatchImport()">\u{1F4C1} 批量</button>');
   },
 
   _getFiltered: function () {
@@ -191,6 +192,85 @@ var SchoolsPage = {
       }
     };
     reader.readAsText(file);
+  },
+
+  showQuickAdd: function () {
+    var types = ['all', '985', '211', '外语类', '双一流', '其他'];
+    var majors = SchoolDatabase.getMajors();
+    majors.unshift('全部专业');
+    var filterType = 'all';
+    var filterMajor = '全部专业';
+    var searchQ = '';
+
+    function render() {
+      var list = SchoolDatabase.list;
+      if (filterType !== 'all') list = list.filter(function (s) { return s.type === filterType; });
+      if (filterMajor !== '全部专业') list = list.filter(function (s) { return s.majors.indexOf(filterMajor) !== -1; });
+      if (searchQ) { var q = searchQ.toLowerCase(); list = list.filter(function (s) { return s.name.toLowerCase().indexOf(q) !== -1 || s.location.indexOf(q) !== -1; }); }
+      var existingNames = {};
+      Store.getSchools().forEach(function (s) { existingNames[s.name] = true; });
+      var content = document.getElementById('content');
+      content.innerHTML = '' +
+        '<div class="page-enter">' +
+          '<h3 style="font-size:16px;margin-bottom:12px;">\u{1F50D} 从数据库快捷添加院校</h3>' +
+          '<p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">共 ' + SchoolDatabase.list.length + ' 所招收西班牙语硕士的院校，点「添加」一键加入你的情报库</p>' +
+          '<div class="filters">' +
+            '<div class="search-wrap"><span class="search-icon">\u{1F50D}</span><input class="form-input" placeholder="搜索院校名称或城市..." oninput="SchoolsPage._quickSearch(this.value)" id="quick-search-input"></div>' +
+          '</div>' +
+          '<div class="filters">' +
+            types.map(function (t) { return '<div class="filter-btn' + (filterType === t ? ' active' : '') + '" onclick="SchoolsPage._quickFilterType(\'' + t + '\')">' + (t === 'all' ? '全部' : t) + '</div>'; }).join('') +
+          '</div>' +
+          '<div class="filters" style="margin-bottom:16px;">' +
+            '<select class="form-select" style="width:auto;" onchange="SchoolsPage._quickFilterMajor(this.value)"><option>全部专业</option>' + majors.slice(1).map(function (m) { return '<option' + (filterMajor === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>' +
+            '<span style="font-size:12px;color:var(--text-light);margin-left:8px;">找到 ' + list.length + ' 所</span>' +
+          '</div>' +
+          '<div class="item-list">' +
+            list.map(function (s) {
+              var added = existingNames[s.name];
+              return '' +
+                '<div class="item-row" style="cursor:default;">' +
+                  '<div class="item-icon" style="background:var(--primary-light);color:var(--primary);">\u{1F3EB}</div>' +
+                  '<div class="item-body">' +
+                    '<div class="item-title">' + s.name + '</div>' +
+                    '<div class="item-meta">' + s.type + ' \u00B7 ' + s.location + ' \u00B7 ' + s.majors.join(' / ') + '</div>' +
+                    '<div class="item-meta" style="color:var(--primary);margin-top:2px;">\u{1F4C5} 夏令营 ' + (s.summerCamp || '待确认') + (s.preAdmit ? ' \u00B7 预推免 ' + s.preAdmit : '') + '</div>' +
+                  '</div>' +
+                  '<div class="item-right">' +
+                    (added
+                      ? '<span class="badge badge-green">\u2714\uFE0F 已添加</span>'
+                      : '<button class="btn btn-primary btn-sm" onclick="SchoolsPage._quickAdd(\'' + s.name + '\')">+ 添加</button>') +
+                  '</div>' +
+                '</div>';
+            }).join('') +
+          '</div>' +
+          '<div style="margin-top:16px;display:flex;gap:8px;">' +
+            '<button class="btn btn-outline" onclick="SchoolsPage.render()">\u{2190} 返回我的院校</button>' +
+          '</div>' +
+        '</div>';
+    }
+
+    this._quickSearch = function (val) { searchQ = val; var input = document.getElementById('quick-search-input'); if (input) input.value = val; render(); };
+    this._quickFilterType = function (t) { filterType = t; render(); };
+    this._quickFilterMajor = function (m) { filterMajor = m; render(); };
+
+    render();
+    Header.setActions('');
+  },
+
+  _quickAdd: function (name) {
+    var src = null;
+    for (var i = 0; i < SchoolDatabase.list.length; i++) {
+      if (SchoolDatabase.list[i].name === name) { src = SchoolDatabase.list[i]; break; }
+    }
+    if (!src) return;
+    var existing = Store.getSchools().some(function (s) { return s.name === name; });
+    if (existing) { alert('该院校已在你的列表中'); return; }
+    Store.addSchool({
+      name: src.name, type: src.type, location: src.location, major: src.majors[0],
+      degree: src.degree || '硕士', summerCamp: src.summerCamp || '', preAdmit: src.preAdmit || '',
+      deadlineNote: '', requirements: '', status: 'researching', priority: 'medium', notes: '', links: []
+    });
+    this.showQuickAdd();
   },
 
   _delete: function (id) {
