@@ -15,6 +15,22 @@ var SettingsPage = {
           '<button class="btn btn-outline" onclick="document.getElementById(\'import-file\').click()">\u{1F4C2} 选择文件导入</button>' +
           '<div id="import-status" style="margin-top:8px;font-size:13px;"></div>' +
         '</div>' +
+        '<div class="card" style="margin-bottom:16px;">' +
+          '<h3 style="font-size:15px;margin-bottom:8px;">🔑 修改密码</h3>' +
+          '<p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">修改登录密码，默认密码为 <code>123456</code>。</p>' +
+          '<div class="form-row" style="margin-bottom:12px;">' +
+            '<div class="form-group" style="margin:0;flex:1;">' +
+              '<label>新密码</label>' +
+              '<input type="password" id="new-password" class="form-input" placeholder="输入新密码">' +
+            '</div>' +
+            '<div class="form-group" style="margin:0;flex:1;">' +
+              '<label>确认密码</label>' +
+              '<input type="password" id="confirm-password" class="form-input" placeholder="再次输入新密码">' +
+            '</div>' +
+          '</div>' +
+          '<button class="btn btn-primary" onclick="SettingsPage._changePwd()">💾 保存密码</button>' +
+          '<span id="pwd-status" style="margin-left:12px;font-size:13px;"></span>' +
+        '</div>' +
         '<div class="card" style="border-color:var(--danger-bg);">' +
           '<h3 style="font-size:15px;margin-bottom:8px;color:var(--danger);">\u26A0\uFE0F 危险操作</h3>' +
           '<p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">清除所有数据，此操作不可撤销。</p>' +
@@ -37,6 +53,20 @@ var SettingsPage = {
     }).catch(function (err) {
       status.innerHTML = '<span style="color:var(--danger);">❌ 导入失败：' + err.message + '</span>';
     });
+  },
+
+  _changePwd: function () {
+    var pwd = document.getElementById('new-password').value;
+    var confirm = document.getElementById('confirm-password').value;
+    var status = document.getElementById('pwd-status');
+    if (!pwd) { status.innerHTML = '<span style="color:var(--danger);">⚠️ 请输入新密码</span>'; return; }
+    if (pwd.length < 4) { status.innerHTML = '<span style="color:var(--danger);">⚠️ 密码至少4位</span>'; return; }
+    if (pwd !== confirm) { status.innerHTML = '<span style="color:var(--danger);">⚠️ 两次密码不一致</span>'; return; }
+    Store.setPassword(pwd);
+    status.innerHTML = '<span style="color:var(--success);">✅ 密码已更新</span>';
+    document.getElementById('new-password').value = '';
+    document.getElementById('confirm-password').value = '';
+    setTimeout(function () { status.textContent = ''; }, 3000);
   },
 
   _clearAll: function () {

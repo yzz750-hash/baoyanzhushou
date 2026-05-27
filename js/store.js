@@ -105,6 +105,14 @@ const Store = {
     URL.revokeObjectURL(url);
   },
 
+  /* --- 密码锁 --- */
+  getPassword() { return localStorage.getItem('baoyan_password') || '123456'; },
+  setPassword(pwd) { localStorage.setItem('baoyan_password', pwd); },
+  checkPassword(pwd) { return pwd === this.getPassword(); },
+  isAuthenticated() { return sessionStorage.getItem('baoyan_auth') === '1'; },
+  login(pwd) { if (this.checkPassword(pwd)) { sessionStorage.setItem('baoyan_auth', '1'); return true; } return false; },
+  logout() { sessionStorage.removeItem('baoyan_auth'); },
+
   onChange(fn) { this._listeners.push(fn); },
 
   _persist() {

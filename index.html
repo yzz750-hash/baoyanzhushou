@@ -7,6 +7,16 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <div id="login-overlay">
+    <div class="login-box">
+      <div class="login-logo">🎓</div>
+      <h1>保研助手</h1>
+      <p class="login-sub">请输入密码以继续</p>
+      <input type="password" id="login-password" class="form-input" placeholder="请输入密码" autocomplete="off">
+      <button class="btn btn-primary" id="login-btn" style="width:100%;padding:12px;font-size:14px;">解锁进入</button>
+      <p id="login-error"></p>
+    </div>
+  </div>
   <div id="app">
     <aside id="sidebar"></aside>
     <div id="main">
